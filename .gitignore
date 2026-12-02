@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 가림 프로그램 원본·결과 파일 (업로드 금지)
+mask/입력/
+mask/결과/
+mask.zip
