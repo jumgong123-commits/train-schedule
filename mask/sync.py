@@ -75,7 +75,22 @@ def 기본설정():
     드라이브 = os.path.splitdrive(기준폴더)[0] or "D:"
     if not 윈도우:
         드라이브 = os.path.expanduser("~")
-    return {"원본": 드라이브 + os.sep, "결과": os.path.join(드라이브 + os.sep, "클로드")}
+    return {"원본": 드라이브 + os.sep, "결과": os.path.join(드라이브 + os.sep, "클로드"),
+            "기준일": "2023-01-01", "기준": "수정한 날짜"}
+
+
+def 기준시각(글):
+    """'2023-01-01' 형식의 날짜를 시각 값으로 바꾼다. 빈칸이면 None (전체 변환)"""
+    글 = 글.strip().replace(".", "-").replace("/", "-")
+    if not 글:
+        return None
+    return datetime.datetime.strptime(글, "%Y-%m-%d").timestamp()
+
+
+def 만든시각(정보):
+    if hasattr(정보, "st_birthtime"):
+        return 정보.st_birthtime
+    return 정보.st_ctime if 윈도우 else 정보.st_mtime
 
 
 def 설정읽기():
@@ -142,7 +157,7 @@ def 파일찾기(원본, 제외경로들, 중지):
                         continue
                     정보 = 항목.stat()
                     상대 = 항목.path[len(뿌리):]
-                    yield 상대, 항목.path, 정보.st_mtime, 정보.st_size
+                    yield 상대, 항목.path, 정보.st_mtime, 정보.st_size, 만든시각(정보)
             except Exception:
                 continue
 
@@ -195,7 +210,10 @@ def 이름양식(이름들):
 
 # ───────── 변환 작업 ─────────
 class 변환기:
-    def __init__(self, 원본, 결과, 알림):
+    def __init__(self, 원본, 결과, 알림, 기준일="", 기준="수정한 날짜"):
+        self.기준일 = 기준일
+        self.기준시각 = 기준시각(기준일)
+        self.기준 = 기준
         self.원본 = 원본
         self.결과 = 결과
         self.알림 = 알림  # 알림(종류, 내용)
@@ -242,10 +260,18 @@ class 변환기:
         self.알림("단계", "파일 목록을 만드는 중...")
         제외경로 = 제외목록읽기() + [같은위치(self.결과), 같은위치(기준폴더)]
         목록 = {}
-        for 상대, 전체, 수정, 크기 in 파일찾기(self.원본, 제외경로, self.중지):
+        기간외 = 0
+        for 상대, 전체, 수정, 크기, 만든 in 파일찾기(self.원본, 제외경로, self.중지):
+            if self.기준시각 is not None:
+                날짜 = 만든 if self.기준 == "만든 날짜" else 수정
+                if 날짜 < self.기준시각:
+                    기간외 += 1  # 기준일 이전 파일은 변환하지 않음 (이미 변환된 것은 결과에서 삭제)
+                    continue
             목록[상대] = (전체, 수정, 크기)
             if len(목록) % 500 == 0:
                 self.알림("단계", f"파일 목록을 만드는 중... {len(목록)}개")
+        if self.기준시각 is not None:
+            self.로그(f"{self.기준} 기준 {self.기준일} 이후 파일만 변환합니다. (이전 파일 {기간외}개 제외)")
         if self.중지.is_set():
             self.로그("중지되었습니다.")
             return
@@ -399,8 +425,19 @@ def 화면():
         ttk.Button(틀, text="변경", command=lambda v=변수: 폴더선택(v)).grid(row=줄, column=2)
     틀.columnconfigure(1, weight=1)
 
+    기준일값 = tk.StringVar(value=설정.get("기준일", "2023-01-01"))
+    기준값 = tk.StringVar(value=설정.get("기준", "수정한 날짜"))
+    ttk.Label(틀, text="변환 기준일", width=18).grid(row=2, column=0, sticky="w", pady=3)
+    기준줄 = ttk.Frame(틀)
+    기준줄.grid(row=2, column=1, columnspan=2, sticky="w", padx=6)
+    ttk.Entry(기준줄, textvariable=기준일값, width=12).pack(side="left")
+    ttk.Label(기준줄, text=" 이후에 ").pack(side="left")
+    ttk.Combobox(기준줄, textvariable=기준값, values=["수정한 날짜", "만든 날짜"],
+                 state="readonly", width=11).pack(side="left")
+    ttk.Label(기준줄, text=" 파일만 변환  (빈칸이면 전체)").pack(side="left")
+
     단추줄 = ttk.Frame(틀)
-    단추줄.grid(row=2, column=0, columnspan=3, sticky="ew", pady=10)
+    단추줄.grid(row=3, column=0, columnspan=3, sticky="ew", pady=10)
     시작단추 = ttk.Button(단추줄, text="▶ 시작")
     중지단추 = ttk.Button(단추줄, text="■ 중지", state="disabled")
     시작단추.pack(side="left", ipadx=14, ipady=4)
@@ -421,13 +458,13 @@ def 화면():
     ttk.Button(단추줄, text="명단 편집", command=lambda: 열기(mask.명단파일)).pack(side="right", padx=4)
 
     단계글 = tk.StringVar(value="시작 단추를 누르면 변환을 시작합니다.")
-    ttk.Label(틀, textvariable=단계글).grid(row=3, column=0, columnspan=3, sticky="w")
+    ttk.Label(틀, textvariable=단계글).grid(row=4, column=0, columnspan=3, sticky="w")
     진행막대 = ttk.Progressbar(틀, mode="determinate")
-    진행막대.grid(row=4, column=0, columnspan=3, sticky="ew", pady=6)
+    진행막대.grid(row=5, column=0, columnspan=3, sticky="ew", pady=6)
 
     기록창 = ScrolledText(틀, height=18, font=("맑은 고딕", 9))
-    기록창.grid(row=5, column=0, columnspan=3, sticky="nsew")
-    틀.rowconfigure(5, weight=1)
+    기록창.grid(row=6, column=0, columnspan=3, sticky="nsew")
+    틀.rowconfigure(6, weight=1)
 
     def 기록추가(글):
         기록창.insert("end", 글 + "\n")
@@ -441,12 +478,18 @@ def 화면():
         if 같은위치(원본) == 같은위치(결과) or 같은위치(원본).startswith(같은위치(결과) + os.sep):
             messagebox.showerror("확인", "결과 폴더는 원본 폴더와 같거나 원본 폴더를 포함할 수 없습니다.")
             return
-        json저장(설정파일, {"원본": 원본, "결과": 결과})
+        기준일 = 기준일값.get().strip()
+        try:
+            기준시각(기준일)
+        except ValueError:
+            messagebox.showerror("확인", "기준일은 2023-01-01 형식으로 입력하십시오.")
+            return
+        json저장(설정파일, {"원본": 원본, "결과": 결과, "기준일": 기준일, "기준": 기준값.get()})
         기록창.delete("1.0", "end")
         시작단추.config(state="disabled")
         중지단추.config(state="normal")
         진행막대.config(value=0)
-        변환 = 변환기(원본, 결과, lambda 종류, 내용: 알림함.put((종류, 내용)))
+        변환 = 변환기(원본, 결과, lambda 종류, 내용: 알림함.put((종류, 내용)), 기준일, 기준값.get())
         작업["변환기"] = 변환
 
         def 돌리기():
@@ -504,7 +547,9 @@ if __name__ == "__main__":
         설정 = 설정읽기()
         원본 = 인자[0] if len(인자) > 0 else 설정["원본"]
         결과 = 인자[1] if len(인자) > 1 else 설정["결과"]
-        변환기(원본, 결과, lambda 종류, 내용: print(내용) if 종류 == "로그" else None).실행()
+        기준일 = 인자[2] if len(인자) > 2 else 설정["기준일"]
+        변환기(원본, 결과, lambda 종류, 내용: print(내용) if 종류 == "로그" else None,
+             기준일, 설정["기준"]).실행()
     else:
         try:
             화면()
