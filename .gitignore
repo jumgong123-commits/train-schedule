@@ -28,3 +28,10 @@ mask/입력/
 mask/결과/
 mask.zip
 mask/가림목록.txt
+mask/상태.json
+mask/설정.json
+mask/제외폴더.txt
+mask/처리기록.txt
+mask/오류.txt
+mask/__pycache__/
+가림.zip

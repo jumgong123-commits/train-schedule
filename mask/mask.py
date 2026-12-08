@@ -456,9 +456,114 @@ def pdf읽기(경로):
     return 글
 
 
+# ───────── 파워포인트(.pptx, .ppt) ─────────
+def pptx읽기(경로):
+    if not zipfile.is_zipfile(경로):
+        raise ValueError("암호가 설정된 파일이거나 파워포인트 형식이 아닙니다.")
+    결과 = []
+    with zipfile.ZipFile(경로) as z:
+        이름들 = z.namelist()
+
+        def 번호순(앞):
+            목록 = [n for n in 이름들 if re.fullmatch(앞 + r"\d+\.xml", n)]
+            return sorted(목록, key=lambda n: int(re.findall(r"(\d+)\.xml", n)[0]))
+
+        for 슬라이드 in 번호순("ppt/slides/slide"):
+            번호 = re.findall(r"(\d+)\.xml", 슬라이드)[0]
+            결과.append(f"[슬라이드 {번호}]")
+            결과 += xml문단(z.read(슬라이드), "p", "t")
+            메모 = f"ppt/notesSlides/notesSlide{번호}.xml"
+            if 메모 in 이름들:
+                메모글 = [줄 for 줄 in xml문단(z.read(메모), "p", "t") if not 줄.strip().isdigit()]
+                if 메모글:
+                    결과.append("(메모) " + " ".join(메모글))
+            결과.append("")
+    return "\n".join(결과)
+
+
+def ppt읽기(경로):
+    import olefile
+    if not olefile.isOleFile(경로):
+        raise ValueError("파워포인트 형식이 아닙니다.")
+    ole = olefile.OleFileIO(경로)
+    try:
+        if not ole.exists("PowerPoint Document"):
+            raise ValueError("파워포인트 문서 내용을 찾을 수 없습니다.")
+        자료 = ole.openstream("PowerPoint Document").read()
+    finally:
+        ole.close()
+    결과 = []
+    묶음 = []  # 현재 들어가 있는 묶음 레코드 (종류, 끝위치)
+    i = 0
+    while i + 8 <= len(자료):
+        while 묶음 and i >= 묶음[-1][1]:
+            묶음.pop()
+        버전, 종류, 길이 = struct.unpack_from("<HHI", 자료, i)
+        if 버전 & 0xF == 0xF:  # 묶음 레코드는 안으로 들어감
+            묶음.append((종류, i + 8 + 길이))
+            i += 8
+            continue
+        # 슬라이드 마스터(0x03F8), 유인물(0x0FC9)의 서식 글자는 제외
+        if not any(t in (0x03F8, 0x0FC9) for t, _ in 묶음):
+            내용 = 자료[i + 8:i + 8 + 길이]
+            if 종류 == 0x0FA0:  # 유니코드 글자
+                결과.append(내용.decode("utf-16-le", errors="ignore"))
+            elif 종류 == 0x0FA8:  # 영문 글자
+                결과.append(내용.decode("latin-1", errors="ignore"))
+        i += 8 + 길이
+    결과 = [줄.replace("\r", "\n").replace("\x0b", "\n") for 줄 in 결과]
+    return "\n".join(줄 for 줄 in 결과 if 줄.strip() and 줄.strip() != "*")
+
+
+# ───────── 옛 워드(.doc) ─────────
+def doc읽기(경로):
+    import olefile
+    if not olefile.isOleFile(경로):
+        raise ValueError("워드 문서 형식이 아닙니다.")
+    ole = olefile.OleFileIO(경로)
+    try:
+        본문 = ole.openstream("WordDocument").read()
+        표시 = struct.unpack_from("<H", 본문, 0x0A)[0]
+        if 표시 & 0x0100:
+            raise ValueError("암호가 설정된 문서입니다. 암호 해제 후 다시 저장하십시오.")
+        표이름_ = "1Table" if 표시 & 0x0200 else "0Table"
+        표자료 = ole.openstream(표이름_).read()
+    finally:
+        ole.close()
+    fcClx, lcbClx = struct.unpack_from("<II", 본문, 0x01A2)
+    clx = 표자료[fcClx:fcClx + lcbClx]
+    j = 0
+    while j < len(clx) and clx[j] == 0x01:  # 서식 정보는 건너뜀
+        j += 3 + struct.unpack_from("<H", clx, j + 1)[0]
+    if j >= len(clx) or clx[j] != 0x02:
+        raise ValueError("문서 구조를 읽을 수 없습니다.")
+    크기 = struct.unpack_from("<I", clx, j + 1)[0]
+    plc = clx[j + 5:j + 5 + 크기]
+    개수 = (크기 - 4) // 12
+    위치들 = struct.unpack_from(f"<{개수 + 1}I", plc, 0)
+    조각들 = []
+    for k in range(개수):
+        fc = struct.unpack_from("<I", plc, (개수 + 1) * 4 + k * 8 + 2)[0]
+        글자수 = 위치들[k + 1] - 위치들[k]
+        if fc & 0x40000000:
+            시작 = (fc & ~0x40000000) // 2
+            조각들.append(본문[시작:시작 + 글자수].decode("cp1252", errors="ignore"))
+        else:
+            조각들.append(본문[fc:fc + 글자수 * 2].decode("utf-16-le", errors="ignore"))
+    글 = "".join(조각들)
+    글 = re.sub(r"\x13[^\x13\x14\x15]*\x14", "", 글)  # 필드 명령어 제거
+    글 = re.sub(r"\x13[^\x13\x14\x15]*\x15", "", 글)
+    글 = 글.replace("\r", "\n").replace("\x07", "\t").replace("\x0b", "\n")
+    글 = re.sub(r"[\x00-\x08\x0c\x0e-\x1f]", "", 글)
+    return 글
+
+
 def 파일읽기(경로):
     확장자 = os.path.splitext(경로)[1].lower()
     읽기함수 = {
+        ".pptx": pptx읽기,
+        ".ppt": ppt읽기,
+        ".doc": doc읽기,
         ".docx": docx읽기,
         ".hwpx": hwpx읽기,
         ".hwp": hwp읽기,
@@ -497,9 +602,6 @@ def main():
         if not os.path.isfile(경로) or 파일.startswith("~$"):
             continue
         확장자 = os.path.splitext(파일)[1].lower()
-        if 확장자 in (".doc", ".ppt", ".pptx"):
-            print(f"[제외] {파일} : 워드(.docx) 또는 PDF로 저장한 후 다시 넣으십시오.")
-            continue
         try:
             글 = 파일읽기(경로)
         except Exception as 오류:
