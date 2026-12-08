@@ -21,7 +21,7 @@ import time
 
 import mask  # 같은 폴더의 가림 기능
 
-변환버전 = 3
+변환버전 = 4
 기준폴더 = os.path.dirname(os.path.abspath(__file__))
 설정파일 = os.path.join(기준폴더, "설정.json")
 상태파일 = os.path.join(기준폴더, "상태.json")
