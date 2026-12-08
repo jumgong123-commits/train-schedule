@@ -21,7 +21,7 @@ import time
 
 import mask  # 같은 폴더의 가림 기능
 
-변환버전 = 4
+변환버전 = 5
 기준폴더 = os.path.dirname(os.path.abspath(__file__))
 설정파일 = os.path.join(기준폴더, "설정.json")
 상태파일 = os.path.join(기준폴더, "상태.json")
@@ -76,7 +76,7 @@ def 기본설정():
     if not 윈도우:
         드라이브 = os.path.expanduser("~")
     return {"원본": 드라이브 + os.sep, "결과": os.path.join(드라이브 + os.sep, "클로드"),
-            "기준일": "2023-01-01", "기준": "수정한 날짜"}
+            "기준일": "2023-01-01", "기준": "수정한 날짜", "직위가림": "이름 옆만"}
 
 
 def 기준시각(글):
@@ -204,13 +204,13 @@ def 빈폴더정리(경로, 결과폴더):
 
 
 def 이름양식(이름들):
-    return re.compile(r"(?<![가-힣])(?:" + "|".join(
-        map(re.escape, sorted(이름들, key=len, reverse=True))) + ")")
+    return mask.이름정규식(이름들)
 
 
 # ───────── 변환 작업 ─────────
 class 변환기:
-    def __init__(self, 원본, 결과, 알림, 기준일="", 기준="수정한 날짜"):
+    def __init__(self, 원본, 결과, 알림, 기준일="", 기준="수정한 날짜", 직위가림="이름 옆만"):
+        self.직위가림 = 직위가림
         self.기준일 = 기준일
         self.기준시각 = 기준시각(기준일)
         self.기준 = 기준
@@ -235,6 +235,7 @@ class 변환기:
 
         상태 = json읽기(상태파일, {})
         전체새로 = (상태.get("버전") != 변환버전 or 상태.get("명단해시") != 명단해시
+                or 상태.get("직위가림", "이름 옆만") != self.직위가림
                 or 같은위치(상태.get("원본", "")) != 같은위치(self.원본)
                 or 같은위치(상태.get("결과", "")) != 같은위치(self.결과))
         파일상태 = 상태.get("파일", {})
@@ -253,7 +254,7 @@ class 변환기:
             파일상태 = {}
 
         def 상태저장():
-            json저장(상태파일, {"버전": 변환버전, "명단해시": 명단해시, "원본": self.원본,
+            json저장(상태파일, {"버전": 변환버전, "명단해시": 명단해시, "직위가림": self.직위가림, "원본": self.원본,
                            "결과": self.결과, "이름": sorted(이름들), "파일": 파일상태})
 
         # 1. 파일 목록
@@ -313,7 +314,7 @@ class 변환기:
                 if not 글 or not 글.strip():
                     raise ValueError("읽을 수 있는 글자가 없습니다.")
                 이름들 |= mask.표이름 | mask.이름수집(글) | mask.문장속이름(글)
-                가린글 = mask.가리기(글, 명단, 이름들, 규칙, {})
+                가린글 = mask.가리기(글, 명단, 이름들, 규칙, {}, self.직위가림)
                 출력 = 결과상대경로(상대, self.결과, 명단, 이름들, 규칙)
                 머리 = (f"# {os.path.basename(출력)[:-3]}\n\n"
                       f"- 원본 위치: {출력[:-3]}\n"
@@ -356,7 +357,7 @@ class 변환기:
                 try:
                     with open(기존위치, encoding="utf-8") as f:
                         내용 = f.read()
-                    새내용 = 양식.sub(mask.가림문자, 내용)
+                    새내용 = mask.직위가리기(양식.sub(mask.가림문자, 내용), self.직위가림)
                     if 새출력 != 정보["o"]:
                         새내용 = re.sub(r"^- 원본 위치: .*$", lambda _: f"- 원본 위치: {새출력[:-3]}",
                                      새내용, count=1, flags=re.M)
@@ -405,7 +406,7 @@ def 화면():
 
     창 = tk.Tk()
     창.title("클로드용 자료 변환")
-    창.geometry("760x560")
+    창.geometry("820x600")
     창.minsize(640, 460)
 
     틀 = ttk.Frame(창, padding=12)
@@ -436,8 +437,16 @@ def 화면():
                  state="readonly", width=11).pack(side="left")
     ttk.Label(기준줄, text=" 파일만 변환  (빈칸이면 전체)").pack(side="left")
 
+    직위값 = tk.StringVar(value=설정.get("직위가림", "이름 옆만"))
+    ttk.Label(틀, text="직위·직급 가림", width=18).grid(row=3, column=0, sticky="w", pady=3)
+    직위줄 = ttk.Frame(틀)
+    직위줄.grid(row=3, column=1, columnspan=2, sticky="w", padx=6)
+    ttk.Combobox(직위줄, textvariable=직위값, values=["이름 옆만", "전부", "가리지 않음"],
+                 state="readonly", width=11).pack(side="left")
+    ttk.Label(직위줄, text=" 이름 옆만 : 조직도·연락망의 '팀장 ○○' 등만 가림 (사규 본문 '팀장은'은 유지)").pack(side="left")
+
     단추줄 = ttk.Frame(틀)
-    단추줄.grid(row=3, column=0, columnspan=3, sticky="ew", pady=10)
+    단추줄.grid(row=4, column=0, columnspan=3, sticky="ew", pady=10)
     시작단추 = ttk.Button(단추줄, text="▶ 시작")
     중지단추 = ttk.Button(단추줄, text="■ 중지", state="disabled")
     시작단추.pack(side="left", ipadx=14, ipady=4)
@@ -458,13 +467,13 @@ def 화면():
     ttk.Button(단추줄, text="명단 편집", command=lambda: 열기(mask.명단파일)).pack(side="right", padx=4)
 
     단계글 = tk.StringVar(value="시작 단추를 누르면 변환을 시작합니다.")
-    ttk.Label(틀, textvariable=단계글).grid(row=4, column=0, columnspan=3, sticky="w")
+    ttk.Label(틀, textvariable=단계글).grid(row=5, column=0, columnspan=3, sticky="w")
     진행막대 = ttk.Progressbar(틀, mode="determinate")
-    진행막대.grid(row=5, column=0, columnspan=3, sticky="ew", pady=6)
+    진행막대.grid(row=6, column=0, columnspan=3, sticky="ew", pady=6)
 
     기록창 = ScrolledText(틀, height=18, font=("맑은 고딕", 9))
-    기록창.grid(row=6, column=0, columnspan=3, sticky="nsew")
-    틀.rowconfigure(6, weight=1)
+    기록창.grid(row=7, column=0, columnspan=3, sticky="nsew")
+    틀.rowconfigure(7, weight=1)
 
     def 기록추가(글):
         기록창.insert("end", 글 + "\n")
@@ -484,12 +493,13 @@ def 화면():
         except ValueError:
             messagebox.showerror("확인", "기준일은 2023-01-01 형식으로 입력하십시오.")
             return
-        json저장(설정파일, {"원본": 원본, "결과": 결과, "기준일": 기준일, "기준": 기준값.get()})
+        json저장(설정파일, {"원본": 원본, "결과": 결과, "기준일": 기준일, "기준": 기준값.get(),
+                           "직위가림": 직위값.get()})
         기록창.delete("1.0", "end")
         시작단추.config(state="disabled")
         중지단추.config(state="normal")
         진행막대.config(value=0)
-        변환 = 변환기(원본, 결과, lambda 종류, 내용: 알림함.put((종류, 내용)), 기준일, 기준값.get())
+        변환 = 변환기(원본, 결과, lambda 종류, 내용: 알림함.put((종류, 내용)), 기준일, 기준값.get(), 직위값.get())
         작업["변환기"] = 변환
 
         def 돌리기():
@@ -549,7 +559,7 @@ if __name__ == "__main__":
         결과 = 인자[1] if len(인자) > 1 else 설정["결과"]
         기준일 = 인자[2] if len(인자) > 2 else 설정["기준일"]
         변환기(원본, 결과, lambda 종류, 내용: print(내용) if 종류 == "로그" else None,
-             기준일, 설정["기준"]).실행()
+             기준일, 설정["기준"], 설정["직위가림"]).실행()
     else:
         try:
             화면()
