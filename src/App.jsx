@@ -4,9 +4,11 @@ import BasicSettings from './components/BasicSettings';
 import CalendarSettings from './components/CalendarSettings';
 import AssignmentResults from './components/AssignmentResults';
 import FileSave from './components/FileSave';
+import Board from './components/Board';
 
 function App() {
   const [currentStep, setCurrentStep] = useState(0);
+  const [showBoard, setShowBoard] = useState(false);
   const [data, setData] = useState({
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
@@ -38,6 +40,7 @@ function App() {
   };
 
   const goToStep = (step) => {
+    setShowBoard(false);
     setCurrentStep(step);
   };
 
@@ -58,7 +61,7 @@ function App() {
         {steps.map((step) => (
           <button
             key={step.id}
-            className={`tab-button ${currentStep === step.id ? 'active' : ''} ${currentStep > step.id ? 'completed' : ''}`}
+            className={`tab-button ${!showBoard && currentStep === step.id ? 'active' : ''} ${currentStep > step.id ? 'completed' : ''}`}
             onClick={() => goToStep(step.id)}
             disabled={currentStep < step.id}
           >
@@ -66,10 +69,22 @@ function App() {
             <span className="step-name">{step.name}</span>
           </button>
         ))}
+        <button
+          className={`tab-button ${showBoard ? 'active' : ''}`}
+          onClick={() => setShowBoard(true)}
+        >
+          <span className="step-name">할 일</span>
+        </button>
       </nav>
 
       <main className="main-content">
-        <div className="step-content">
+        {showBoard && (
+          <div className="step-content">
+            <Board />
+          </div>
+        )}
+        {/* 할 일 화면을 여는 동안에도 입력 중인 내용을 유지하기 위해 숨김 처리 */}
+        <div className="step-content" hidden={showBoard}>
           <CurrentComponent
             data={data}
             updateData={updateData}

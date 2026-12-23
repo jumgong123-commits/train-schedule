@@ -1,0 +1,160 @@
+.board-section {
+  text-align: left;
+}
+
+.board-form {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.board-form .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.board-form .btn {
+  min-width: 80px;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.board-column {
+  min-height: 260px;
+  padding: 1rem;
+  background-color: #0A1628;
+  border: 2px solid #2a3b4f;
+  border-radius: 8px;
+}
+
+.board-column.over {
+  border-color: #FF6B35;
+}
+
+.board-column h3 {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.board-count,
+.board-empty,
+.board-help {
+  color: #b3b3b3;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.board-column ul {
+  list-style: none;
+}
+
+.board-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  background-color: #1e2f45;
+  border: 1px solid #3d4f66;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board-card.dragging {
+  position: relative;
+  z-index: 10;
+  opacity: 0.9;
+  cursor: grabbing;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.board-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.board-handle,
+.board-delete {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: #b3b3b3;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.board-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.board-delete {
+  cursor: pointer;
+}
+
+.board-delete:hover {
+  color: #ff4757;
+}
+
+.board-handle:focus-visible,
+.board-delete:focus-visible {
+  outline: 2px solid #FF6B35;
+}
+
+/* 놓을 위치 표시선. 다른 카드가 밀리지 않도록 높이를 상쇄 */
+.board-line {
+  height: 4px;
+  margin: -6px 0 2px;
+  background-color: #FF6B35;
+  border-radius: 2px;
+}
+
+.board-help {
+  margin-top: 1rem;
+}
+
+.board-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 768px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+
+  .board-column {
+    min-height: 120px;
+  }
+
+  .board-handle,
+  .board-delete {
+    width: 40px;
+    height: 40px;
+  }
+
+  .board-text {
+    padding: 0.45rem 0;
+  }
+}
