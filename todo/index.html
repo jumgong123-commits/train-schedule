@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 할 일</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eef1f4; --panel: #e3e8ed; --card: #fff; --line: #cbd3db;
+  --text: #1c2733; --sub: #566371; --faint: #7a8592; --navy: #23405f;
+  --red: #d3271c; --orange: #f08c00; --yellow: #ffd84d; --blue: #2463d6; --green: #23904f;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--text); padding: 20px 16px 72px;
+  font: 15px/1.5 "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+.wrap { max-width: 1240px; margin: 0 auto; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; border-radius: 5px; }
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* 빠른 추가 */
+.quick { display: flex; gap: 8px; }
+.quick input {
+  flex: 1; min-width: 0; height: 50px; padding: 0 14px; font-size: 17px;
+  background: #fff; border: 2px solid var(--navy); border-radius: 8px;
+}
+.main-btn { background: var(--navy); color: #fff; font-weight: 700; padding: 0 22px; border-radius: 8px; }
+.main-btn:hover { background: #18304a; }
+.preview { min-height: 36px; padding: 7px 2px 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: var(--sub); font-size: 14px; }
+.preview strong { color: var(--text); font-size: 15px; }
+.preview code { font: inherit; font-weight: 700; color: var(--navy); }
+.warn { color: var(--red); }
+
+/* 머리글 */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 14px 0 12px; }
+h1 { font-size: 22px; line-height: 1.3; }
+.summary { color: var(--sub); flex: 1; min-width: 180px; }
+.summary b { color: var(--red); }
+.top label { color: var(--sub); }
+select, .dlg input { height: 38px; padding: 0 10px; background: #fff; border: 1px solid #929eab; border-radius: 6px; }
+.line-btn { min-height: 38px; padding: 0 12px; border: 1px solid #929eab; background: #fff; border-radius: 6px; }
+.line-btn:hover { background: #f3f6f8; }
+
+/* 칸반 보드 */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.col { position: relative; background: var(--panel); border-radius: 10px; padding: 12px 10px 14px; min-height: 240px; outline: 2px solid transparent; outline-offset: -2px; }
+.col.over { outline-color: var(--navy); }
+.col h2 { font-size: 16px; padding: 0 4px 10px; display: flex; justify-content: space-between; }
+.col h2 span { color: var(--sub); font-weight: 400; font-size: 14px; }
+.col ul { list-style: none; }
+.empty { color: var(--sub); padding: 4px; font-size: 14px; }
+.drop { position: absolute; left: 10px; right: 10px; height: 4px; border-radius: 2px; background: var(--navy); pointer-events: none; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.card.drag { position: relative; z-index: 10; pointer-events: none; opacity: .92; box-shadow: 0 10px 24px rgba(20, 35, 55, .3); }
+.card.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--navy); } to { box-shadow: 0 0 0 4px transparent; } }
+@media (prefers-reduced-motion: reduce) { .card.flash { animation-timing-function: step-end; } .bar i { transition: none !important; } }
+.row { display: flex; align-items: flex-start; gap: 4px; }
+.grip { width: 24px; height: 30px; flex: none; color: var(--faint); cursor: grab; touch-action: none; }
+.check { flex: none; width: 20px; height: 20px; margin: 5px 5px 0 0; accent-color: var(--green); cursor: pointer; }
+.title { flex: 1; min-width: 0; padding: 3px 0; font-weight: 700; cursor: pointer; }
+.done .title, .sub.done span { text-decoration: line-through; color: var(--faint); font-weight: 400; }
+.flag { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 6px; font-size: 13px; font-weight: 700; }
+button.flag:hover, .text-btn:hover, .x:hover { background: #edf1f5; }
+.flag svg { width: 16px; height: 16px; fill: currentColor; }
+.flag.high { color: var(--red); } .flag.mid { color: #b85c00; } .flag.mid svg { color: var(--orange); } .flag.low { color: var(--blue); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0 28px; font-size: 13px; }
+.due, .rep { padding: 1px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; }
+.due { background: #e2e6ea; color: #46525f; }
+.due.late { background: var(--red); color: #fff; font-weight: 700; }
+.due.today { background: var(--orange); color: #241300; font-weight: 700; }
+.due.soon { background: var(--yellow); color: #3a2d00; font-weight: 700; }
+.rep { border: 1px solid var(--line); color: var(--sub); }
+.text-btn { min-height: 28px; padding: 0 6px; color: var(--sub); font-size: 13px; }
+.push { margin-left: auto; }
+
+/* 하위 할 일 */
+.subs { margin: 4px 0 0 28px; border-top: 1px solid var(--line); padding-top: 4px; cursor: default; }
+.sub { display: flex; align-items: flex-start; font-size: 14px; }
+.sub label { flex: 1; min-width: 0; display: flex; gap: 7px; padding: 4px 0; cursor: pointer; }
+.sub input { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--green); }
+.x { flex: none; width: 30px; height: 30px; color: var(--sub); font-size: 17px; line-height: 1; }
+.subadd { display: flex; gap: 6px; margin-top: 4px; }
+.subadd input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid #929eab; border-radius: 5px; font-size: 14px; background: #fff; }
+.subadd button { padding: 0 10px; border: 1px solid #929eab; font-size: 13px; }
+.prog { display: flex; align-items: center; gap: 8px; margin: 7px 4px 2px 28px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 7px; background: #dbe1e7; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #5b7da1; transition: width .2s; }
+.full .bar i { background: var(--green); } .full { color: #17713b; font-weight: 700; }
+
+.help { margin-top: 16px; color: var(--sub); font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 14px; background: #1c2733; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 20; }
+.toast button { color: #ffd84d; font-weight: 700; padding: 2px 6px; flex: none; }
+.toast button:focus-visible { outline-color: #fff; }
+
+/* 수정 창 */
+.dlg { margin: auto; width: min(440px, calc(100vw - 24px)); border: 0; border-radius: 10px; padding: 20px; color: var(--text); }
+.dlg::backdrop { background: rgba(20, 30, 42, .5); }
+.dlg h2 { font-size: 18px; margin-bottom: 12px; }
+.dlg label { display: block; font-size: 14px; color: var(--sub); margin-bottom: 12px; }
+.dlg input, .dlg select { display: block; width: 100%; color: var(--text); font-size: 16px; margin-top: 3px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.acts { display: flex; gap: 8px; margin-top: 6px; }
+.acts .main-btn { min-height: 38px; }
+.del { color: var(--red); margin-right: auto; }
+
+@media (max-width: 820px) {
+  body { padding: 12px 10px 72px; }
+  .board { grid-template-columns: 1fr; }
+  .col { min-height: 110px; }
+  .grip { width: 34px; height: 36px; } .flag, .x { min-height: 36px; } .x { width: 36px; }
+  .text-btn { min-height: 34px; } .sub label { padding: 7px 0; }
+  .subadd input { height: 38px; font-size: 16px; }
+  .meta, .subs, .prog { margin-left: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="quick" id="quick">
+    <input id="q" autocomplete="off" maxlength="300" aria-label="할 일 빠른 추가" aria-describedby="preview" placeholder="예: 보고서 작성 @금 !높음 *매주">
+    <button class="main-btn">추가</button>
+  </form>
+  <div class="preview" id="preview" aria-live="polite"></div>
+
+  <header class="top">
+    <h1>업무 할 일</h1>
+    <p class="summary" id="summary"></p>
+    <button class="line-btn" id="clear-samples" type="button">예시 할 일 모두 삭제</button>
+    <label>정렬
+      <select id="sort">
+        <option value="manual">직접 정렬</option>
+        <option value="priority">우선순위순</option>
+        <option value="due">마감일순</option>
+      </select>
+    </label>
+  </header>
+
+  <main class="board" id="board"></main>
+  <p class="help">카드를 끌어 칸과 순서를 변경합니다. 휴대전화에서는 카드 왼쪽 손잡이(⠿)를 끌어 이동합니다. 손잡이를 선택한 상태에서 방향키로도 이동할 수 있습니다. 내용은 현재 브라우저에만 저장됩니다.</p>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toast-text" role="status"></span><button type="button" id="undo">실행 취소</button></div>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-h">
+  <form id="edit">
+    <h2 id="dlg-h">할 일 수정</h2>
+    <label>제목 <input name="title" required maxlength="200" autocomplete="off"></label>
+    <div class="two">
+      <label>마감일 <input name="due" type="date" min="2000-01-01" max="2099-12-31"></label>
+      <label>우선순위 <select name="priority"><option value="high">높음</option><option value="mid">보통</option><option value="low">낮음</option></select></label>
+      <label>반복 <select name="repeat"><option value="">없음</option><option value="daily">매일</option><option value="weekday">평일</option><option value="weekly">매주</option><option value="monthly">매월</option></select></label>
+      <label>상태 <select name="status"><option value="todo">할 일</option><option value="doing">진행 중</option><option value="done">완료</option></select></label>
+    </div>
+    <div class="acts">
+      <button type="button" class="line-btn del" id="dlg-del">삭제</button>
+      <button type="button" class="line-btn" id="dlg-cancel">취소</button>
+      <button class="main-btn">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const KEY = 'office-todo-v1';
+const COLS = { todo: '할 일', doing: '진행 중', done: '완료' };
+const PRI = { high: '높음', mid: '보통', low: '낮음' };
+const NEXT_PRI = { high: 'mid', mid: 'low', low: 'high' };
+const REP = { daily: '매일', weekday: '평일', weekly: '매주', monthly: '매월' };
+const DAYS = '일월화수목금토';
+const $ = (id) => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+
+/* ---------- 날짜 ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+const toStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const today = () => toStr(new Date());
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return toStr(d); };
+const diffDays = (s) => Math.round((toDate(s) - toDate(today())) / 864e5);
+const isWeekend = (s) => [0, 6].includes(toDate(s).getDay());
+const validDate = (y, m, d) => {
+  const s = `${y}-${pad(m)}-${pad(d)}`;
+  return y >= 2000 && y <= 2099 && toStr(new Date(y, m - 1, d, 12)) === s ? s : '';
+};
+const fmtDate = (s) => {
+  const d = toDate(s);
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}/`;
+  return `${year}${d.getMonth() + 1}/${d.getDate()}(${DAYS[d.getDay()]})`;
+};
+
+function dueInfo(due, done) {
+  if (done) return { cls: '', text: fmtDate(due) };
+  const n = diffDays(due);
+  const left = n < 0 ? `${-n}일 지남` : n === 0 ? '오늘' : `D-${n}`;
+  return { cls: n < 0 ? 'late' : n === 0 ? 'today' : n <= 2 ? 'soon' : '', text: `${fmtDate(due)} ${left}` };
+}
+
+/* ---------- 반복 ---------- */
+// 마감일 없이 반복만 정한 경우의 첫 날짜
+function firstDue(repeat) {
+  let s = today();
+  if (repeat === 'weekday') while (isWeekend(s)) s = addDays(s, 1);
+  return s;
+}
+function step(s, repeat, day) {
+  if (repeat === 'weekly') return addDays(s, 7);
+  if (repeat === 'monthly') { // 31일 반복은 짧은 달에는 말일로 처리
+    const d = toDate(s), y = d.getFullYear(), m = d.getMonth() + 1;
+    return toStr(new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()), 12));
+  }
+  s = addDays(s, 1);
+  if (repeat === 'weekday') while (isWeekend(s)) s = addDays(s, 1);
+  return s;
+}
+// 다음 회차. 여러 회차가 밀린 경우 오늘 이후의 첫 회차로 이동
+function nextDue(card) {
+  const now = today();
+  let s = card.due || now;
+  const day = card.day || toDate(s).getDate();
+  do s = step(s, card.repeat, day); while (s < now);
+  return s;
+}
+
+/* ---------- 빠른 추가 해석 ---------- */
+function parseDue(t) {
+  const now = today(), dow = toDate(now).getDay();
+  const fixed = { 오늘: 0, 내일: 1, 모레: 2, 글피: 3, 다음주: 7 };
+  if (Object.hasOwn(fixed, t)) return addDays(now, fixed[t]);
+  if (t === '월말') { const d = toDate(now); return toStr(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)); }
+  let m;
+  if ((m = t.match(/^(이번주|다음주)?([일월화수목금토])(?:요일|욜)?$/))) {
+    const n = DAYS.indexOf(m[2]);
+    if (!m[1]) return addDays(now, (n - dow + 7) % 7);
+    const monday = addDays(now, -((dow + 6) % 7)); // 한 주는 월요일부터
+    return addDays(monday, (n + 6) % 7 + (m[1] === '다음주' ? 7 : 0));
+  }
+  if ((m = t.match(/^(\d{1,3})일(?:후|뒤)$/))) return addDays(now, +m[1]);
+  if ((m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) return validDate(+m[1], +m[2], +m[3]);
+  const year = toDate(now).getFullYear();
+  if ((m = t.match(/^(\d{1,2})(?:[-/.]|월)(\d{1,2})일?$/))) {
+    const s = validDate(year, +m[1], +m[2]);
+    return s && s >= now ? s : validDate(year + 1, +m[1], +m[2]);
+  }
+  if ((m = t.match(/^(\d{1,2})일$/))) {
+    for (let i = 0; i < 3; i++) {
+      const d = new Date(year, toDate(now).getMonth() + i, 1, 12);
+      const s = validDate(d.getFullYear(), d.getMonth() + 1, +m[1]);
+      if (s && s >= now) return s;
+    }
+  }
+  return '';
+}
+function parseQuick(text) {
+  const pri = { 높음: 'high', 상: 'high', 보통: 'mid', 중: 'mid', 낮음: 'low', 하: 'low' };
+  const rep = Object.fromEntries(Object.entries(REP).map(([k, v]) => [v, k]));
+  const r = { title: '', due: '', priority: 'mid', repeat: '', unknown: [] };
+  const words = text.replace(/(^|\s)@(이번|다음)\s*주\s+([일월화수목금토](?:요일|욜)?)(?=\s|$)/g, '$1@$2주$3').trim().split(/\s+/);
+  const title = words.filter((w) => {
+    const v = w.slice(1);
+    if (!v || !'@!*'.includes(w[0])) return true;
+    if (w[0] === '@') { const d = parseDue(v); if (d) { r.due = d; return false; } }
+    if (w[0] === '!' && Object.hasOwn(pri, v)) { r.priority = pri[v]; return false; }
+    if (w[0] === '*' && Object.hasOwn(rep, v)) { r.repeat = rep[v]; return false; }
+    r.unknown.push(w);
+    return true;
+  });
+  r.title = title.join(' ');
+  if (r.repeat && !r.due) r.due = firstDue(r.repeat);
+  return r;
+}
+
+/* ---------- 저장 자료 ---------- */
+function makeCard(o) {
+  return {
+    id: uid(), title: '', status: 'todo', priority: 'mid', due: '', repeat: '', subs: [], open: false,
+    day: o.due ? toDate(o.due).getDate() : 0, ...o
+  };
+}
+function samples() {
+  const t = today(), d = (n) => addDays(t, n);
+  const list = [
+    ['todo', '월간 업무보고서 제출', 'high', d(-1), 'monthly', ['실적 자료 취합', '초안 작성', '팀장 검토'], 2, true],
+    ['todo', '주간 회의 자료 준비', 'high', t, 'weekly', ['안건 정리', '회의실 예약', '자료 인쇄'], 1],
+    ['todo', '거래처 견적서 회신', 'mid', d(1), ''],
+    ['todo', '일일 업무일지 작성', 'low', firstDue('weekday'), 'weekday'],
+    ['todo', '출장비 정산 신청', 'mid', d(2), '', ['영수증 스캔', '정산서 작성'], 0],
+    ['todo', '신입사원 교육자료 수정', 'low', d(6), ''],
+    ['todo', '비품 재고 확인 및 주문', 'low', d(9), 'monthly'],
+    ['todo', '다음 분기 예산안 작성', 'high', d(14), '', ['부서별 요청 취합', '전년도 집행액 비교', '예산안 초안 작성', '결재 상신'], 0],
+    ['doing', '고객 문의 메일 회신', 'high', t, 'daily'],
+    ['doing', '계약서 검토 의견 정리', 'high', d(3), '', ['계약 조건 확인', '법무팀 문의', '의견서 작성'], 2, true],
+    ['doing', '프로젝트 일정표 갱신', 'mid', d(5), 'weekly', ['담당자별 진행 확인', '지연 항목 표시'], 1],
+    ['doing', '사내 안전교육 참석자 명단 작성', 'mid', d(-2), ''],
+    ['done', '팀 회의록 공유', 'mid', d(-1), '', ['회의록 작성', '참석자 확인', '메일 발송'], 3],
+    ['done', '명함 신청', 'low', d(-3), ''],
+    ['done', '연차 사용계획 제출', 'mid', d(-4), '']
+  ];
+  return list.map(([status, title, priority, due, repeat, subs = [], n = 0, open = false]) => makeCard({
+    status, title, priority, due, repeat, open, sample: true,
+    subs: subs.map((text, i) => ({ id: uid(), text, done: i < n }))
+  }));
+}
+function clean(raw) {
+  if (!raw || !Array.isArray(raw.cards)) return null;
+  const okDate = (s) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && validDate(...s.split('-').map(Number));
+  const cards = raw.cards.filter((c) => c && typeof c.id === 'string' && typeof c.title === 'string' && Object.hasOwn(COLS, c.status)).map((c) => ({
+    ...c,
+    priority: Object.hasOwn(PRI, c.priority) ? c.priority : 'mid',
+    repeat: Object.hasOwn(REP, c.repeat) ? c.repeat : '',
+    due: okDate(c.due) ? c.due : '',
+    subs: (Array.isArray(c.subs) ? c.subs : []).filter((s) => s && typeof s.id === 'string' && typeof s.text === 'string')
+  }));
+  return { cards, sort: ['priority', 'due'].includes(raw.sort) ? raw.sort : 'manual' };
+}
+function load() {
+  try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return null; }
+}
+let state = load() || { cards: samples(), sort: 'manual' };
+let undoState = null, toastTimer = 0, flashId = '', editId = '', shownDay = today();
+const drafts = {}; // 입력 중인 하위 할 일
+
+const find = (id) => state.cards.find((c) => c.id === id);
+
+function toast(text, undo) {
+  clearTimeout(toastTimer);
+  undoState = undo || null;
+  $('toast').hidden = !text;
+  $('toast-text').textContent = text || '';
+  $('undo').hidden = !undo;
+  if (text) toastTimer = setTimeout(() => toast(''), undo ? 8000 : 5000);
+}
+// 변경 → 저장 → 화면 갱신. change가 돌려준 문구를 안내로 표시
+function commit(change, canUndo) {
+  const before = JSON.stringify(state);
+  const text = change();
+  toast(text, canUndo ? before : null);
+  save();
+  render();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { toast('브라우저에 저장하지 못하였습니다. 화면을 닫으면 변경 내용이 사라집니다.'); }
+}
+
+/* ---------- 정렬·이동·완료 ---------- */
+function visible(status) {
+  const list = state.cards.filter((c) => c.status === status);
+  const rank = { high: 0, mid: 1, low: 2 };
+  const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
+  if (state.sort === 'priority') list.sort((a, b) => rank[a.priority] - rank[b.priority] || byDue(a, b));
+  if (state.sort === 'due') list.sort((a, b) => byDue(a, b) || rank[a.priority] - rank[b.priority]);
+  return list;
+}
+// 새로 생긴 반복 카드가 그대로인지 비교하기 위한 값
+const signature = (c) => JSON.stringify([c.title, c.status, c.priority, c.due, c.repeat, c.subs.map((s) => [s.text, s.done])]);
+
+// index가 없으면 칸의 맨 위로 이동. 안내 문구를 반환
+function move(card, status, index = 0) {
+  const from = card.status;
+  let msg = '';
+  if (state.sort !== 'manual' && from === status) { // 정렬된 순서를 그대로 이어받아 직접 정렬로 전환
+    state.cards = Object.keys(COLS).flatMap(visible);
+    state.sort = 'manual';
+    msg = "정렬을 '직접 정렬'로 변경하였습니다.";
+  }
+  const rest = state.cards.filter((c) => c !== card);
+  const next = rest.filter((c) => c.status === status)[index];
+  rest.splice(next ? rest.indexOf(next) : rest.length, 0, card);
+  state.cards = rest;
+  card.status = status;
+
+  if (from !== 'done' && status === 'done' && card.repeat && !card.nextId) {
+    const due = nextDue(card);
+    const copy = makeCard({
+      title: card.title, priority: card.priority, repeat: card.repeat, due, open: card.open,
+      day: card.day || toDate(due).getDate(), sample: card.sample,
+      subs: card.subs.map((s) => ({ id: uid(), text: s.text, done: false }))
+    });
+    state.cards.unshift(copy);
+    card.nextId = copy.id;
+    card.nextSig = signature(copy);
+    msg = `완료하였습니다. 다음 일정은 ${fmtDate(due)}로 등록하였습니다.`;
+  }
+  if (from === 'done' && status !== 'done' && card.nextId) { // 완료 취소: 손대지 않은 다음 회차는 회수
+    const copy = find(card.nextId);
+    if (!copy || signature(copy) === card.nextSig) {
+      state.cards = state.cards.filter((c) => c !== copy);
+      delete card.nextId; delete card.nextSig;
+      if (copy) msg = '완료를 취소하고 다음 일정 카드를 회수하였습니다.';
+    }
+  }
+  return msg;
+}
+function removeCard(id) {
+  commit(() => {
+    const c = find(id);
+    state.cards = state.cards.filter((x) => x !== c);
+    return `'${c.title}' 항목을 삭제하였습니다.`;
+  }, true);
+}
+
+/* ---------- 화면 ---------- */
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el && typeof v === 'boolean') el[k] = v;
+    else if (v !== undefined) el.setAttribute(k, v);
+  }
+  el.append(...kids.filter(Boolean));
+  return el;
+}
+function flagIcon() {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h1.6v14H3zM5.4 2H14l-2.4 3.4L14 9H5.4z"/></svg>';
+  return t.content.firstChild;
+}
+const dueBadge = (due, done) => { const i = dueInfo(due, done); return h('span', { class: `due ${i.cls}` }, i.text); };
+
+function cardView(c) {
+  const done = c.status === 'done', n = c.subs.filter((s) => s.done).length, total = c.subs.length;
+  const k = (name) => `${c.id}:${name}`;
+  return h('li', { class: `card ${done ? 'done' : ''}`, 'data-id': c.id, onpointerdown: (e) => startDrag(e, c.id) },
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'grip', 'data-k': k('grip'), 'aria-label': `${c.title} 이동, 방향키 사용`, onkeydown: (e) => keyMove(e, c) }, '⠿'),
+      h('input', { type: 'checkbox', class: 'check', checked: done, 'data-k': k('check'), 'aria-label': `${c.title} 완료`,
+        onchange: () => commit(() => move(c, done ? 'todo' : 'done')) }),
+      h('span', { class: 'title', onclick: () => openEdit(c.id) }, c.title),
+      h('button', { type: 'button', class: `flag ${c.priority}`, 'data-k': k('flag'), title: '누르면 우선순위 변경',
+        'aria-label': `${c.title} 우선순위 ${PRI[c.priority]}, 누르면 ${PRI[NEXT_PRI[c.priority]]}`,
+        onclick: () => commit(() => { c.priority = NEXT_PRI[c.priority]; }) }, flagIcon(), PRI[c.priority])
+    ),
+    h('div', { class: 'meta' },
+      c.due && dueBadge(c.due, done),
+      c.repeat && h('span', { class: 'rep' }, `↻ ${REP[c.repeat]}`),
+      h('button', { type: 'button', class: 'text-btn push', 'data-k': k('toggle'), 'aria-expanded': String(!!c.open), 'aria-label': `${c.title} 하위 할 일`,
+        onclick: () => commit(() => { c.open = !c.open; }) }, `${c.open ? '▾' : '▸'} 하위 할 일`),
+      h('button', { type: 'button', class: 'text-btn', 'data-k': k('edit'), 'aria-label': `${c.title} 수정`, onclick: () => openEdit(c.id) }, '수정')
+    ),
+    c.open && h('div', { class: 'subs' },
+      ...c.subs.map((s) => h('div', { class: `sub ${s.done ? 'done' : ''}` },
+        h('label', {},
+          h('input', { type: 'checkbox', checked: !!s.done, 'data-k': k(s.id), onchange: () => commit(() => { s.done = !s.done; }) }),
+          h('span', {}, s.text)),
+        h('button', { type: 'button', class: 'x', 'aria-label': `${s.text} 삭제`, onclick: () => {
+          commit(() => { c.subs = c.subs.filter((x) => x !== s); return `'${s.text}' 항목을 삭제하였습니다.`; }, true);
+          focusKey(k('new'));
+        } }, '×'))),
+      h('form', { class: 'subadd', onsubmit: (e) => {
+        e.preventDefault();
+        const text = (drafts[c.id] || '').trim();
+        if (text) { delete drafts[c.id]; commit(() => { c.subs.push({ id: uid(), text, done: false }); }); }
+        focusKey(k('new'));
+      } },
+        h('input', { 'data-k': k('new'), maxlength: 200, autocomplete: 'off', placeholder: '하위 할 일 입력', 'aria-label': `${c.title} 하위 할 일 입력`,
+          value: drafts[c.id] || '', oninput: (e) => { drafts[c.id] = e.target.value; } }),
+        h('button', {}, '추가'))
+    ),
+    total > 0 && h('div', { class: `prog ${n === total ? 'full' : ''}` },
+      h('div', { class: 'bar', role: 'progressbar', 'aria-label': '하위 할 일 진행률', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': n },
+        h('i', { style: `width:${n / total * 100}%` })),
+      `${n}/${total}`)
+  );
+}
+function focusKey(key) {
+  document.querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+}
+function render() {
+  stopDrag?.();
+  const a = document.activeElement, key = a?.dataset?.k, sel = key && a.type === 'text' ? [a.selectionStart, a.selectionEnd] : null;
+  $('board').replaceChildren(...Object.entries(COLS).map(([status, name]) => {
+    const list = visible(status);
+    return h('section', { class: 'col', 'data-status': status, 'aria-label': name },
+      h('h2', {}, name, h('span', {}, `${list.length}건`)),
+      h('ul', {}, ...list.map(cardView)),
+      !list.length && h('p', { class: 'empty' }, '등록된 할 일이 없습니다.'));
+  }));
+  if (key) { focusKey(key); if (sel && document.activeElement.dataset.k === key) document.activeElement.setSelectionRange(...sel); }
+
+  const open = state.cards.filter((c) => c.status !== 'done' && c.due);
+  const late = open.filter((c) => diffDays(c.due) < 0).length, now = open.filter((c) => diffDays(c.due) === 0).length;
+  $('summary').replaceChildren(`${fmtDate(today())} · 오늘 마감 ${now}건 · `, late ? h('b', {}, `기한 지남 ${late}건`) : '기한 지남 0건');
+  $('sort').value = state.sort;
+  $('clear-samples').hidden = !state.cards.some((c) => c.sample);
+  if (flashId) {
+    const el = document.querySelector(`[data-id="${CSS.escape(flashId)}"]`);
+    flashId = '';
+    el?.classList.add('flash');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+}
+function renderPreview() {
+  const text = $('q').value;
+  if (!text.trim()) {
+    $('preview').replaceChildren(h('span', {}, h('code', {}, '@'), ' 마감일(오늘, 금, 12/25)'), h('span', {}, h('code', {}, '!'), ' 우선순위(높음, 보통, 낮음)'), h('span', {}, h('code', {}, '*'), ' 반복(매일, 평일, 매주, 매월)'));
+    return;
+  }
+  const r = parseQuick(text);
+  $('preview').replaceChildren(...[
+    '미리보기', r.title ? h('strong', {}, r.title) : h('span', { class: 'warn' }, '제목을 입력하십시오.'),
+    r.due && dueBadge(r.due), h('span', { class: `flag ${r.priority}` }, flagIcon(), PRI[r.priority]),
+    r.repeat && h('span', { class: 'rep' }, `↻ ${REP[r.repeat]}`),
+    r.unknown.length && h('span', { class: 'warn' }, `${r.unknown.join(', ')}: 인식하지 못하여 제목에 포함됩니다.`)
+  ].filter(Boolean));
+}
+
+/* ---------- 끌어서 이동 ---------- */
+let stopDrag = null;
+function startDrag(e, id) {
+  if (e.button !== 0 || !e.isPrimary || stopDrag) return;
+  const grip = e.target.closest('.grip');
+  if (!grip && (e.pointerType === 'touch' || e.target.closest('button, input, .subs'))) return;
+  const el = e.currentTarget, pid = e.pointerId, x0 = e.clientX, y0 = e.clientY + scrollY;
+  const line = h('div', { class: 'drop' });
+  let x = e.clientX, y = e.clientY, active = false, target = null, frame = 0;
+
+  const update = () => {
+    el.style.transform = `translate(${x - x0}px, ${y + scrollY - y0}px)`;
+    target = null; line.remove();
+    for (const col of document.querySelectorAll('.col')) {
+      const r = col.getBoundingClientRect();
+      const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+      col.classList.toggle('over', inside);
+      if (!inside) continue;
+      const others = [...col.querySelectorAll('.card')].filter((c) => c !== el);
+      const index = others.filter((c) => { const b = c.getBoundingClientRect(); return b.top + b.height / 2 < y; }).length;
+      target = { status: col.dataset.status, index };
+      if (state.sort !== 'manual' && target.status !== find(id).status) continue; // 정렬 중에는 자리가 자동 결정
+      const at = others[index] ? others[index].getBoundingClientRect().top - 6
+        : others.length ? others.at(-1).getBoundingClientRect().bottom + 2 : col.querySelector('ul').getBoundingClientRect().top;
+      line.style.top = `${at - r.top}px`;
+      col.append(line);
+    }
+  };
+  const scroll = () => {
+    const d = y < 60 ? -10 : y > innerHeight - 60 ? 10 : 0, before = scrollY;
+    if (d) { scrollBy(0, d); if (scrollY !== before) update(); }
+    frame = requestAnimationFrame(scroll);
+  };
+  const onMove = (ev) => {
+    if (ev.pointerId !== pid) return;
+    x = ev.clientX; y = ev.clientY;
+    if (!active) {
+      if (Math.hypot(x - x0, y + scrollY - y0) < 5) return;
+      active = true; el.classList.add('drag');
+      frame = requestAnimationFrame(scroll);
+    }
+    update();
+  };
+  const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp);
+    removeEventListener('pointercancel', onCancel); removeEventListener('keydown', onKey);
+    el.classList.remove('drag'); el.style.transform = ''; line.remove();
+    document.querySelectorAll('.over').forEach((c) => c.classList.remove('over'));
+    stopDrag = null;
+    if (active) { // 끌기 직후의 클릭으로 수정 창이 열리지 않도록 차단
+      addEventListener('click', block, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', block, true), 50);
+    }
+  };
+  const onUp = (ev) => {
+    if (ev.pointerId !== pid) return;
+    const t = active && target;
+    stop();
+    const card = find(id);
+    if (!t || !card) return;
+    if (t.status === card.status && visible(card.status).indexOf(card) === t.index) return;
+    commit(() => move(card, t.status, t.status !== card.status && state.sort !== 'manual' ? 0 : t.index));
+  };
+  const onCancel = (ev) => { if (ev.pointerId === pid) stop(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') stop(); };
+  addEventListener('pointermove', onMove); addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onCancel); addEventListener('keydown', onKey);
+  stopDrag = stop;
+}
+function keyMove(e, card) {
+  const keys = Object.keys(COLS), col = keys.indexOf(card.status), i = visible(card.status).indexOf(card);
+  const to = { ArrowUp: [col, i - 1], ArrowDown: [col, i + 1], ArrowLeft: [col - 1, i], ArrowRight: [col + 1, i] }[e.key];
+  if (!to || stopDrag) return;
+  e.preventDefault();
+  const status = keys[to[0]];
+  if (!status || to[1] < 0) return;
+  const max = visible(status).filter((c) => c !== card).length;
+  if (to[0] === col && to[1] > max) return;
+  commit(() => {
+    const msg = move(card, status, Math.min(to[1], max));
+    return msg || `${COLS[status]} ${visible(status).indexOf(card) + 1}번째로 이동하였습니다.`;
+  });
+  document.activeElement.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- 수정 창 ---------- */
+function openEdit(id) {
+  const c = find(id), f = $('edit').elements;
+  editId = id;
+  for (const k of ['title', 'due', 'priority', 'repeat', 'status']) f[k].value = c[k];
+  $('dlg').showModal();
+}
+$('edit').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target.elements, c = find(editId), title = f.title.value.trim();
+  if (!title) { f.title.value = ''; f.title.reportValidity(); return; }
+  $('dlg').close();
+  if (!c) return;
+  commit(() => {
+    const due = f.due.value || (f.repeat.value ? firstDue(f.repeat.value) : '');
+    if (due !== c.due || f.repeat.value !== c.repeat) c.day = due ? toDate(due).getDate() : 0;
+    Object.assign(c, { title, due, priority: f.priority.value, repeat: f.repeat.value });
+    return f.status.value !== c.status ? move(c, f.status.value) : '';
+  });
+});
+$('dlg-cancel').addEventListener('click', () => $('dlg').close());
+$('dlg-del').addEventListener('click', () => { $('dlg').close(); if (find(editId)) removeCard(editId); });
+
+/* ---------- 연결 ---------- */
+$('q').addEventListener('input', renderPreview);
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.isComposing) e.preventDefault(); }); // 한글 조합 중 Enter
+$('quick').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { unknown, ...r } = parseQuick($('q').value);
+  if (r.title) {
+    const card = makeCard(r);
+    flashId = card.id;
+    commit(() => { state.cards.unshift(card); });
+    $('q').value = '';
+    renderPreview();
+  }
+  $('q').focus({ preventScroll: true });
+});
+$('sort').addEventListener('change', (e) => commit(() => { state.sort = e.target.value; }));
+$('clear-samples').addEventListener('click', () => commit(() => {
+  state.cards = state.cards.filter((c) => !c.sample);
+  return '예시 할 일을 삭제하였습니다.';
+}, true));
+$('undo').addEventListener('click', () => {
+  if (!undoState) return;
+  state = JSON.parse(undoState);
+  toast(''); save(); render();
+});
+// 다른 탭에서 변경한 내용 반영
+addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  const s = load();
+  if (s) { state = s; toast(''); render(); }
+});
+// 자정이 지나면 남은 날짜 갱신
+const checkDay = () => { if (today() !== shownDay) { shownDay = today(); render(); renderPreview(); } };
+setInterval(checkDay, 30000);
+document.addEventListener('visibilitychange', checkDay);
+
+save(); // 예시의 날짜가 매번 바뀌지 않도록 첫 실행 때 저장
+render();
+renderPreview();
+</script>
+</body>
+</html>
