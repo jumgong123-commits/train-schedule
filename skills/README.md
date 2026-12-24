@@ -1,0 +1,18 @@
+# 클로드 스킬 자동 설치 (윈도우)
+
+- `list.txt`: 설치 목록. 한 줄에 `저장소 플러그인@마켓이름` 형식으로 적는다.
+- `run.ps1`: 목록에서 아직 없는 플러그인만 설치한다. 매일 12:10에 실행된다.
+
+## 최초 1회 등록 (컴퓨터마다 PowerShell에서 실행)
+
+```powershell
+mkdir "$HOME\skills" -Force
+iwr -UseBasicParsing https://raw.githubusercontent.com/jumgong123-commits/train-schedule/claude/brave-fermi-cgofv6/skills/run.ps1 -OutFile "$HOME\skills\run.ps1"
+powershell -ExecutionPolicy RemoteSigned -File "$HOME\skills\run.ps1" -Setup
+```
+
+- 바로 설치: 위 마지막 줄에서 `-Setup`을 빼고 실행한다.
+- 자동 실행 해제: `-Setup` 대신 `-Remove`를 붙인다.
+- 결과 확인: `내 사용자 폴더\skills\log.txt`
+- 플러그인 삭제: `list.txt`에서 해당 줄을 지운 후 컴퓨터에서 `claude plugin uninstall 플러그인@마켓이름`을 실행한다.
+- 이미 설치된 플러그인의 판올림은 하지 않는다.

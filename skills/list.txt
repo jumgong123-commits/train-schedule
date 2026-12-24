@@ -1,0 +1,2 @@
+# 설치 목록. 한 줄에 하나씩: 저장소 플러그인@마켓이름
+bradautomates/claude-video watch@claude-video
