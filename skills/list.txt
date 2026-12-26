@@ -1,6 +1,7 @@
-# 설치 목록. 한 줄에 하나씩: 저장소 플러그인@마켓이름
-bradautomates/claude-video watch@claude-video
-Leonxlnx/earshot earshot@earshot
-obsidianmd/obsidian-skills obsidian@obsidian-skills
-mattpocock/skills mattpocock-skills@mattpocock
-anthropics/claude-plugins-official skill-creator@claude-plugins-official
+# 설치 목록. 한 줄에 하나씩: 저장소 플러그인@마켓이름 점검한커밋번호
+# 앤트로픽 공식 목록은 버전을 고정할 수 없어 커밋 번호 대신 official 로 적는다.
+bradautomates/claude-video watch@claude-video 03ceb42f7fa2c4439aca01752118044baabffb8f
+Leonxlnx/earshot earshot@earshot 613c86743cc912c1dbbbf7a8c54ac472184b5b05
+obsidianmd/obsidian-skills obsidian@obsidian-skills 43d0e1faa2c671b07264cfd5e2406d6f5745eba5
+mattpocock/skills mattpocock-skills@mattpocock 688f28b1fffc493a91d0d92f4a41ec1a8a853194
+anthropics/claude-plugins-official skill-creator@claude-plugins-official official
