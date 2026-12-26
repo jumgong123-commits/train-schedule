@@ -46,8 +46,13 @@ foreach ($row in ($text -split "`r?`n")) {
   if ($row -notmatch '^([A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*)\s+([A-Za-z0-9][\w.-]*@[A-Za-z0-9][\w.-]*)$') { Note "제외: 형식 오류 $row"; $bad++; continue }
   $repo = $Matches[1]; $id = $Matches[2]
   if ($have -contains $id) { Note "이미 설치됨: $id"; continue }
-  $out = & claude plugin marketplace add "https://github.com/$repo.git" 2>&1
-  if ($LASTEXITCODE -eq 0) { $out = & claude plugin install $id --scope user 2>&1 }
+  # 같은 이름, 같은 저장소의 마켓이 이미 있으면 추가하지 않는다.
+  $known = ((& claude plugin marketplace list --json) -join "`n") | ConvertFrom-Json
+  $ready = @($known | ForEach-Object { $_ } | Where-Object {
+    $_.name -eq ($id -split '@')[1] -and (($_.repo -eq $repo) -or ($_.url -match ('^https://github\.com/' + [regex]::Escape($repo) + '(\.git)?$')))
+  }).Count -gt 0
+  if (-not $ready) { $out = & claude plugin marketplace add "https://github.com/$repo.git" 2>&1 }
+  if ($ready -or $LASTEXITCODE -eq 0) { $out = & claude plugin install $id --scope user 2>&1 }
   if ($LASTEXITCODE -eq 0) { Note "설치 완료: $id" } else { Note "설치 실패: $id / $($out -join ' ')"; $bad++ }
 }
 Note "점검 종료 (문제 $bad 건)"
