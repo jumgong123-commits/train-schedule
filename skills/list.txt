@@ -3,3 +3,4 @@ bradautomates/claude-video watch@claude-video
 Leonxlnx/earshot earshot@earshot
 obsidianmd/obsidian-skills obsidian@obsidian-skills
 mattpocock/skills mattpocock-skills@mattpocock
+anthropics/claude-plugins-official skill-creator@claude-plugins-official
